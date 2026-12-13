@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getProfileOrRedirect } from "@/lib/auth/getProfile";
 import { HyperCareSection } from "@/components/HyperCareSection";
+import { LiveCompSection } from "@/components/LiveCompSection";
+import { getLiveCompStatus } from "@/lib/live-comp/lookup";
 import { getHyperCareForMatch } from "@/lib/hyper-care/lookup";
 import { DistributionAssignmentForm } from "./DistributionAssignmentForm";
 import { DistributionRowsClient } from "./DistributionRowsClient";
@@ -31,9 +33,10 @@ export default async function MatchDistributionPage({
   const match = matches.find((row) => normalizeMatchId(row.match_id) === normalizedMatchId) ?? null;
   const distribution = await readDistributionRowsForMatch(normalizedMatchId);
   const collectors = await pullTeamSheet();
-  const hyperCare = match
-    ? await getHyperCareForMatch(match.home_team, match.away_team)
-    : [];
+  const [hyperCare, liveCompStatus] = await Promise.all([
+    match ? getHyperCareForMatch(match.home_team, match.away_team) : Promise.resolve([]),
+    getLiveCompStatus(normalizedMatchId),
+  ]);
 
   return (
     <div className="w-full min-w-0 space-y-6">
@@ -88,6 +91,8 @@ export default async function MatchDistributionPage({
           </div>
         </dl>
       )}
+
+      <LiveCompSection status={liveCompStatus} />
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-2">
         {match && (
