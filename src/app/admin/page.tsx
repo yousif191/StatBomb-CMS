@@ -6,6 +6,7 @@ import { getCairoToday, isCurrentShiftDate } from "@/lib/dates";
 import { AdminBulkCompleteButton } from "./AdminBulkCompleteButton";
 import { RefreshDistributionButton } from "./RefreshDistributionButton";
 import { ShiftDatePicker } from "./ShiftDatePicker";
+import { getLiveCompMatchIds } from "@/lib/live-comp/lookup";
 
 export const runtime = "nodejs";
 
@@ -45,7 +46,11 @@ export default async function AdminDashboardPage({
     && new Date(requestedShiftDate).toISOString().slice(0, 10) === requestedShiftDate;
   const currentShiftDate = isValidShiftDate ? requestedShiftDate : today;
   const supabase = createClient();
-  const assignments = await getAdminDashboardAssignmentsForShift(supabase, currentShiftDate);
+  const [assignments, liveCompMatchIdsResult] = await Promise.all([
+    getAdminDashboardAssignmentsForShift(supabase, currentShiftDate),
+    getLiveCompMatchIds(),
+  ]);
+  const liveCompMatchIds = liveCompMatchIdsResult ?? [];
   const currentShiftAssignments = assignments.filter(
     (assignment) => isCurrentShiftDate(assignment.shift_date, currentShiftDate)
   );
@@ -115,6 +120,12 @@ export default async function AdminDashboardPage({
         <div className="h-1 bg-gradient-to-r from-clock-amber via-pitch-500 to-transparent" />
       </section>
 
+      {liveCompMatchIdsResult === null && (
+        <p role="status" className="rounded-lg border border-amber-300/30 bg-amber-300/10 px-4 py-3 text-xs text-amber-100">
+          Live Comp list could not be refreshed. Match badges may be temporarily unavailable.
+        </p>
+      )}
+
       <section aria-label="Assignment overview" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <SummaryCard label="Current & active" value={assignments.length} note="Selected shift and active work" accent="bg-clock-amber" href="#all-distributed-matches" />
         <SummaryCard label="In progress" value={inProgressCount} note="Collectors currently working" accent="bg-sky-400" href="#status-in-progress" />
@@ -163,6 +174,7 @@ export default async function AdminDashboardPage({
                   collectorNames={collectorNames}
                   showFilters={false}
                   realtimeRefresh={false}
+                  liveCompMatchIds={liveCompMatchIds}
                 />
               </div>
             </section>
@@ -195,6 +207,7 @@ export default async function AdminDashboardPage({
             collectorNames={collectorNames}
             liveRefresh={false}
             realtimeRefresh={false}
+            liveCompMatchIds={liveCompMatchIds}
           />
         )}
       </section>
