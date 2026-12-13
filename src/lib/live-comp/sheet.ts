@@ -64,8 +64,13 @@ export async function readLiveCompMatchIds(): Promise<LiveCompSheetResult> {
 
   // A1 notation requires quoting tab titles that contain spaces or punctuation.
   const quotedSheetTitle = sheetTitle.replace(/'/g, "''");
-  const range = `'${quotedSheetTitle}'!A:A`;
-  const valuesUrl = `${GOOGLE_SHEETS_API}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?valueRenderOption=FORMATTED_VALUE`;
+  const range = `'${quotedSheetTitle}'!A1:A`;
+  // Encode A1 notation as a single path segment, including characters left
+  // unescaped by encodeURIComponent, so the API cannot misparse the tab title.
+  const encodedRange = encodeURIComponent(range).replace(/[!'()*]/g, (character) =>
+    `%${character.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+  const valuesUrl = `${GOOGLE_SHEETS_API}/${encodeURIComponent(spreadsheetId)}/values/${encodedRange}?valueRenderOption=FORMATTED_VALUE`;
   const payload = await googleRequest<{ values?: unknown[][] }>(valuesUrl);
   const matrix = payload.values ?? [];
 
