@@ -42,13 +42,13 @@ function normalizedSheetName(value?: string | null): string {
   return (value ?? "").trim();
 }
 
-function safeGoogleError(status: number, source = "Google Sheets API"): never {
+function safeGoogleError(status: number, source = "Google Sheets API", detail?: string): never {
   if (status === 401 || status === 403) {
     throw new PreviewInputError(`${source} authorization failed (HTTP ${status}).`);
   }
   if (status === 404) throw new PreviewInputError(`${source} resource was not found (HTTP ${status}).`);
   if (status === 429) throw new PreviewInputError(`${source} rate limit reached (HTTP ${status}). Try again later.`);
-  throw new PreviewInputError(`${source} request failed (HTTP ${status}).`);
+  throw new PreviewInputError(`${source} request failed (HTTP ${status}).${detail ? ` ${detail}` : ""}`);
 }
 
 let cachedGoogleAccessToken: { token: string; expiresAt: number } | null = null;
@@ -119,7 +119,24 @@ export async function googleRequest<T>(url: string, init: RequestInit = {}): Pro
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init.headers ?? {}) },
     cache: "no-store",
   });
-  if (!response.ok) safeGoogleError(response.status, "Google Sheets API request");
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    let detail = "";
+    try {
+      const parsed = JSON.parse(body) as { error?: { message?: string; status?: string } };
+      detail = parsed.error?.message?.trim() ?? parsed.error?.status?.trim() ?? "";
+    } catch {
+      detail = "";
+    }
+    const safeDetail = detail
+      .replace(/[\\r\\n]+/g, " ")
+      .slice(0, 240);
+    safeGoogleError(
+      response.status,
+      "Google Sheets API request",
+      safeDetail ? `Google detail: ${safeDetail}` : undefined
+    );
+  }
   return (await response.json()) as T;
 }
 
