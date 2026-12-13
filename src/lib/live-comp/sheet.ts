@@ -62,17 +62,26 @@ export async function readLiveCompMatchIds(): Promise<LiveCompSheetResult> {
     throw new Error("The configured Live Comp GID was not found in the spreadsheet.");
   }
 
-  // A1 notation requires quoting tab titles that contain spaces or punctuation.
-  const quotedSheetTitle = sheetTitle.replace(/'/g, "''");
-  const range = `'${quotedSheetTitle}'!A1:A`;
-  // Encode A1 notation as a single path segment, including characters left
-  // unescaped by encodeURIComponent, so the API cannot misparse the tab title.
-  const encodedRange = encodeURIComponent(range).replace(/[!'()*]/g, (character) =>
-    `%${character.charCodeAt(0).toString(16).toUpperCase()}`
-  );
-  const valuesUrl = `${GOOGLE_SHEETS_API}/${encodeURIComponent(spreadsheetId)}/values/${encodedRange}?valueRenderOption=FORMATTED_VALUE`;
-  const payload = await googleRequest<{ values?: unknown[][] }>(valuesUrl);
-  const matrix = payload.values ?? [];
+  // Use the sheet's numeric grid ID rather than A1 notation. This avoids
+  // title escaping/parsing issues for tab names containing spaces or punctuation.
+  const valuesUrl = `${GOOGLE_SHEETS_API}/${encodeURIComponent(spreadsheetId)}/values:batchGetByDataFilter`;
+  const payload = await googleRequest<{
+    valueRanges?: Array<{ valueRange?: { values?: unknown[][] } }>;
+  }>(valuesUrl, {
+    method: "POST",
+    body: JSON.stringify({
+      dataFilters: [{
+        gridRange: {
+          sheetId: gid,
+          startRowIndex: 0,
+          startColumnIndex: 0,
+          endColumnIndex: 1,
+        },
+      }],
+      valueRenderOption: "FORMATTED_VALUE",
+    }),
+  });
+  const matrix = payload.valueRanges?.[0]?.valueRange?.values ?? [];
 
   if (matrix.length === 0) {
     return {
