@@ -1,0 +1,41 @@
+import "server-only";
+
+import { unstable_cache } from "next/cache";
+import { normalizeMatchId } from "@/lib/sync/google-sheets";
+import { readLiveCompMatchIds } from "./sheet";
+
+export type LiveCompMatchStatus = {
+  isLiveComp: boolean;
+  sourceAvailable: boolean;
+};
+
+const getCachedLiveCompMatchIds = unstable_cache(
+  async () => {
+    const result = await readLiveCompMatchIds();
+    return result.matchIds;
+  },
+  ["live-comp-match-ids-v1"],
+  { revalidate: 300 }
+);
+
+/**
+ * Checks whether a match belongs to the Live Comp list.
+ * The source list is cached for five minutes to avoid a Google Sheets request
+ * on every Admin/Collector page render.
+ */
+export async function getLiveCompStatus(
+  matchId: string | number | null | undefined
+): Promise<LiveCompMatchStatus> {
+  const normalizedId = normalizeMatchId(matchId);
+  if (!normalizedId) return { isLiveComp: false, sourceAvailable: true };
+
+  try {
+    const matchIds = await getCachedLiveCompMatchIds();
+    return {
+      isLiveComp: matchIds.includes(normalizedId),
+      sourceAvailable: true,
+    };
+  } catch {
+    return { isLiveComp: false, sourceAvailable: false };
+  }
+}
