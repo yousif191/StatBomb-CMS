@@ -20,6 +20,7 @@ interface AssignmentTableProps {
   liveRefresh?: boolean;
   showFilters?: boolean;
   realtimeRefresh?: boolean;
+  liveCompMatchIds?: string[];
 }
 
 const STATUS_OPTIONS = ["All", "Not Started", "In Progress", "Completed", "Overdue"] as const;
@@ -32,6 +33,7 @@ export function AssignmentTable({
   liveRefresh = false,
   showFilters = true,
   realtimeRefresh = true,
+  liveCompMatchIds = [],
 }: AssignmentTableProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -139,7 +141,14 @@ export function AssignmentTable({
                 <tr key={a.id} className="border-b border-pitch-800 last:border-0 hover:bg-pitch-900">
                   <td className="px-3 py-2">
                     <Link href={`${detailsBasePath}/${a.id}`} className="text-chalk-50 hover:text-clock-amber">
-                      {a.match.home_team} vs {a.match.away_team}
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <span>{a.match.home_team} vs {a.match.away_team}</span>
+                        {liveCompMatchIds.includes(displayAssignmentMatchId(a)) && (
+                          <span className="inline-flex items-center rounded-full border border-cyan-300/40 bg-cyan-300/10 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-cyan-200">
+                            ⚡ LIVE COMP
+                          </span>
+                        )}
+                      </span>
                     </Link>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-chalk-200">
