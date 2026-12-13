@@ -23,6 +23,14 @@ const getCachedLiveCompMatchIds = unstable_cache(
  * The source list is cached for five minutes to avoid a Google Sheets request
  * on every Admin/Collector page render.
  */
+export async function getLiveCompMatchIds(): Promise<string[] | null> {
+  try {
+    return await getCachedLiveCompMatchIds();
+  } catch {
+    return null;
+  }
+}
+
 export async function getLiveCompStatus(
   matchId: string | number | null | undefined
 ): Promise<LiveCompMatchStatus> {
