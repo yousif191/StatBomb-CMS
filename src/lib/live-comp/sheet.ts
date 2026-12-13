@@ -31,13 +31,14 @@ function requiredEnv(name: string): string {
 
 function normalizeHeader(value: unknown): string {
   return String(value ?? "")
-    .replace(/[\\u200b-\\u200f\\u202a-\\u202e]/g, "")
     .trim()
     .toLowerCase()
-    .replace(/[-_]+/g, " ")
-    .replace(/\\s+/g, " ");
+    .replaceAll("-", " ")
+    .replaceAll("_", " ")
+    .split(" ")
+    .filter(Boolean)
+    .join(" ");
 }
-
 /**
  * Reads the Live Comp match ID list from the configured Google Sheets tab.
  * The spreadsheet is read-only; this function never writes to the source sheet.
