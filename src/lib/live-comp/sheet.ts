@@ -62,7 +62,9 @@ export async function readLiveCompMatchIds(): Promise<LiveCompSheetResult> {
     throw new Error("The configured Live Comp GID was not found in the spreadsheet.");
   }
 
-  const range = `${sheetTitle}!A:A`;
+  // A1 notation requires quoting tab titles that contain spaces or punctuation.
+  const quotedSheetTitle = sheetTitle.replace(/'/g, "''");
+  const range = `'${quotedSheetTitle}'!A:A`;
   const valuesUrl = `${GOOGLE_SHEETS_API}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?valueRenderOption=FORMATTED_VALUE`;
   const payload = await googleRequest<{ values?: unknown[][] }>(valuesUrl);
   const matrix = payload.values ?? [];
