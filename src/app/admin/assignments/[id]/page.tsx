@@ -12,6 +12,8 @@ import { SlaCountdown } from "@/components/SlaCountdown";
 import { AdminAssignmentTaskTimers } from "@/components/AdminAssignmentTaskTimers";
 import { AdminAssignmentActions } from "@/components/AdminAssignmentActions";
 import { HyperCareSection } from "@/components/HyperCareSection";
+import { LiveCompSection } from "@/components/LiveCompSection";
+import { getLiveCompStatus } from "@/lib/live-comp/lookup";
 import { ReassignButton } from "./ReassignButton";
 import { EditButton } from "./EditButton";
 import { EditDistributionDetailsButton } from "./EditDistributionDetailsButton";
@@ -51,9 +53,10 @@ export default async function AdminAssignmentDetailsPage({ params }: { params: {
   const collaborators = await getMatchCollaborators(supabase, assignment.match_id);
   const activityHistory = await getActivityLogsForAssignment(supabase, assignment.id);
   const taskTimers = await getAssignmentTaskTimers(supabase, assignment.id);
-  const [hyperCare, matchMetadata] = await Promise.all([
+  const [hyperCare, matchMetadata, liveCompStatus] = await Promise.all([
     getHyperCareForMatch(assignment.match.home_team, assignment.match.away_team),
     getMatchMasterMetadata(assignment.match.external_id),
+    getLiveCompStatus(assignment.match.external_id),
   ]);
   const [{ data: allProfiles }, teamRoster] = await Promise.all([
     supabase.from("profiles").select("id, full_name, email, hr_code, role, deleted_at, suspended_at").order("full_name"),
@@ -121,6 +124,7 @@ export default async function AdminAssignmentDetailsPage({ params }: { params: {
       </header>
 
       <HyperCareSection sections={hyperCare} />
+      <LiveCompSection status={liveCompStatus} />
 
       <section className="overflow-hidden rounded-xl border border-pitch-700 bg-pitch-900 shadow-lg shadow-black/10">
         <header className="border-b border-pitch-700 bg-[#103a34] px-4 py-3">
