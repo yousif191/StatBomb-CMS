@@ -42,13 +42,13 @@ function normalizedSheetName(value?: string | null): string {
   return (value ?? "").trim();
 }
 
-function safeGoogleError(status: number): never {
+function safeGoogleError(status: number, source = "Google Sheets API"): never {
   if (status === 401 || status === 403) {
-    throw new PreviewInputError("Google Sheets authorization failed.");
+    throw new PreviewInputError(`${source} authorization failed (HTTP ${status}).`);
   }
-  if (status === 404) throw new PreviewInputError("The configured Google Sheet was not found.");
-  if (status === 429) throw new PreviewInputError("Google Sheets rate limit reached. Try again later.");
-  throw new PreviewInputError("Google Sheets could not be read.");
+  if (status === 404) throw new PreviewInputError(`${source} resource was not found (HTTP ${status}).`);
+  if (status === 429) throw new PreviewInputError(`${source} rate limit reached (HTTP ${status}). Try again later.`);
+  throw new PreviewInputError(`${source} request failed (HTTP ${status}).`);
 }
 
 let cachedGoogleAccessToken: { token: string; expiresAt: number } | null = null;
@@ -81,7 +81,7 @@ async function requestServiceAccountToken(): Promise<{ token: string; expiresIn:
     }),
     cache: "no-store",
   });
-  if (!response.ok) safeGoogleError(response.status);
+  if (!response.ok) safeGoogleError(response.status, "Google OAuth token request");
   const data = (await response.json()) as { access_token?: string; expires_in?: number };
   if (!data.access_token) throw new PreviewInputError("Google Sheets authorization failed.");
   return { token: data.access_token, expiresIn: Number.isFinite(data.expires_in) ? Number(data.expires_in) : 3600 };
@@ -119,7 +119,7 @@ export async function googleRequest<T>(url: string, init: RequestInit = {}): Pro
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init.headers ?? {}) },
     cache: "no-store",
   });
-  if (!response.ok) safeGoogleError(response.status);
+  if (!response.ok) safeGoogleError(response.status, "Google Sheets API request");
   return (await response.json()) as T;
 }
 
