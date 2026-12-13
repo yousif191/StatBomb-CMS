@@ -11,8 +11,24 @@ export type LiveCompMatchStatus = {
 
 const getCachedLiveCompMatchIds = unstable_cache(
   async () => {
-    const result = await readLiveCompMatchIds();
-    return result.matchIds;
+    const startedAt = Date.now();
+    try {
+      const result = await readLiveCompMatchIds();
+      console.info("[live-comp] cache_refresh_succeeded", {
+        durationMs: Date.now() - startedAt,
+        sourceRowCount: result.sourceRowCount,
+        uniqueMatchCount: result.uniqueMatchCount,
+        duplicateCount: result.duplicateCount,
+        invalidRowCount: result.invalidRowCount,
+      });
+      return result.matchIds;
+    } catch (error) {
+      console.warn("[live-comp] cache_refresh_failed", {
+        durationMs: Date.now() - startedAt,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+      throw error;
+    }
   },
   ["live-comp-match-ids-v1"],
   { revalidate: 300 }
