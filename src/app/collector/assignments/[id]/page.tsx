@@ -12,6 +12,8 @@ import { AssignmentWorkControls } from "@/components/AssignmentWorkControls";
 import { AssignmentTaskTracking } from "@/components/AssignmentTaskTracking";
 import { BonusSubmissionForm } from "@/components/BonusSubmissionForm";
 import { HyperCareSection } from "@/components/HyperCareSection";
+import { LiveCompSection } from "@/components/LiveCompSection";
+import { getLiveCompStatus } from "@/lib/live-comp/lookup";
 import { AddOfficialMatchButton } from "@/components/AddOfficialMatchButton";
 
 function toWhatsAppNumber(phone: string) {
@@ -53,9 +55,10 @@ export default async function AssignmentDetailsPage({ params }: { params: { id: 
   const collaborators = await getMatchCollaboratorsWithContacts(supabase, assignment.match_id);
   const others = collaborators.filter((c) => c.collector_id !== profile.id);
   const taskTimers = await getAssignmentTaskTimers(supabase, assignment.id);
-  const [hyperCare, matchMetadata] = await Promise.all([
+  const [hyperCare, matchMetadata, liveCompStatus] = await Promise.all([
     getHyperCareForMatch(assignment.match.home_team, assignment.match.away_team),
     getMatchMasterMetadata(assignment.match.external_id),
+    getLiveCompStatus(assignment.match.external_id),
   ]);
 
   return (
@@ -107,6 +110,7 @@ export default async function AssignmentDetailsPage({ params }: { params: { id: 
       </header>
 
       <HyperCareSection sections={hyperCare} />
+      <LiveCompSection status={liveCompStatus} />
 
       <section className="overflow-hidden rounded-xl border border-pitch-700 bg-pitch-900 shadow-lg shadow-black/10">
         <header className="border-b border-pitch-700 bg-[#103a34] px-4 py-3">
