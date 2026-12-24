@@ -35,7 +35,7 @@ export function AddOfficialMatchButton({
 
     setError(null);
     startTransition(async () => {
-      const result = await addOfficialMatchUrl(assignmentId, value);
+      const result = await addOfficialMatchUrl(assignmentId, "Official Match", value);
       if (result.error) {
         setError(result.error);
         return;
