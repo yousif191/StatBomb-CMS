@@ -256,6 +256,28 @@ export async function hideAssignmentFromDashboard(assignmentId: string): Promise
     return { error: appError.message, errorCode: appError.code };
   }
 
+  if (officialWebsiteUrl) {
+    const { data: assignmentForLinks } = await supabase
+      .from("assignments")
+      .select("match_id")
+      .eq("id", assignmentId)
+      .maybeSingle();
+    if (assignmentForLinks) {
+      const { data: existingLink } = await supabase
+        .from("match_official_links")
+        .select("id")
+        .eq("match_id", assignmentForLinks.match_id)
+        .eq("url", officialWebsiteUrl.trim())
+        .maybeSingle();
+      if (!existingLink) {
+        const { error: linkError } = await supabase
+          .from("match_official_links")
+          .insert({ match_id: assignmentForLinks.match_id, label: "Official Match", url: officialWebsiteUrl.trim() });
+        if (linkError) console.error("Could not mirror legacy official match URL into link collection", linkError);
+      }
+    }
+  }
+
   revalidatePath(`/admin/assignments/${assignmentId}`);
   revalidatePath("/admin");
   return OK;
@@ -555,6 +577,7 @@ function isValidOfficialWebsiteUrl(value: string | null): boolean {
  */
 export async function addOfficialMatchUrl(
   assignmentId: string,
+  label: string,
   officialWebsiteUrl: string
 ): Promise<AssignmentActionState> {
   const profile = await getProfileOrRedirect();
@@ -562,7 +585,11 @@ export async function addOfficialMatchUrl(
     return { error: "You're not authorized to do that.", errorCode: "NOT_AUTHORIZED" };
   }
 
+  const cleanLabel = label.trim();
   const url = officialWebsiteUrl.trim();
+  if (!cleanLabel || cleanLabel.length > 80) {
+    return { error: "Enter a link name between 1 and 80 characters.", errorCode: "UNKNOWN" };
+  }
   if (!isValidOfficialWebsiteUrl(url)) {
     return {
       error: "Official Match URL must be a valid http or https address.",
@@ -584,18 +611,27 @@ export async function addOfficialMatchUrl(
     return { error: "You can only add an official URL for a match assigned to you.", errorCode: "NOT_AUTHORIZED" };
   }
 
-  const serviceClient = createServiceRoleClient();
-  const { error: updateError } = await serviceClient
-    .from("matches")
-    .update({ official_website_url: url })
-    .eq("id", assignment.match_id);
+  const { data: existing, error: existingError } = await supabase
+    .from("match_official_links")
+    .select("id")
+    .eq("match_id", assignment.match_id)
+    .eq("url", url)
+    .maybeSingle();
 
-  if (updateError) {
-    console.error("Collector official match URL update failed", {
-      assignmentId,
-      matchId: assignment.match_id,
-      error: updateError,
-    });
+  if (existingError) {
+    console.error("Could not check duplicate official match URL", existingError);
+    return { error: "The official match links could not be checked. Please try again.", errorCode: "UNKNOWN" };
+  }
+  if (existing) {
+    return { error: "This URL is already saved for this match.", errorCode: "UNKNOWN" };
+  }
+
+  const { error: insertError } = await supabase
+    .from("match_official_links")
+    .insert({ match_id: assignment.match_id, label: cleanLabel, url });
+
+  if (insertError) {
+    console.error("Official match URL insert failed", { assignmentId, matchId: assignment.match_id, insertError });
     return { error: "The official match URL could not be saved. Please try again.", errorCode: "UNKNOWN" };
   }
 
