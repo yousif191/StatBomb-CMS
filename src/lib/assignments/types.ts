@@ -1,3 +1,3 @@
-import type { AssignmentRow, MatchRow } from "@/types/database.types";
+import type { AssignmentRow, MatchOfficialLinkRow, MatchRow } from "@/types/database.types";
 
-export type AssignmentWithMatch = AssignmentRow & { match: MatchRow };
+export type AssignmentWithMatch = AssignmentRow & { match: MatchRow & { official_links?: MatchOfficialLinkRow[] } };
