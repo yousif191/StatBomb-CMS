@@ -194,7 +194,19 @@ export async function getAssignmentById(
   if (!data) return null;
 
   const [withMatch] = await attachMatches(supabase, [data]);
-  return withMatch ?? null;
+  if (!withMatch) return null;
+
+  const { data: officialLinks, error: linksError } = await supabase
+    .from("match_official_links")
+    .select("*")
+    .eq("match_id", data.match_id)
+    .order("created_at", { ascending: true });
+  if (linksError) throw linksError;
+
+  return {
+    ...withMatch,
+    match: { ...withMatch.match, official_links: officialLinks ?? [] },
+  };
 }
 
 export async function getMatchCollaborators(supabase: Client, matchId: string) {

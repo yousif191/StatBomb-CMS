@@ -17,6 +17,7 @@ import { getLiveCompStatus } from "@/lib/live-comp/lookup";
 import { ReassignButton } from "./ReassignButton";
 import { EditButton } from "./EditButton";
 import { EditDistributionDetailsButton } from "./EditDistributionDetailsButton";
+import { OfficialMatchLinksPanel } from "@/components/OfficialMatchLinksPanel";
 
 function formatTimestamp(value: string | null): string {
   if (!value) return "—";
@@ -108,12 +109,10 @@ export default async function AdminAssignmentDetailsPage({ params }: { params: {
             shiftDate={assignment.shift_date}
             officialWebsiteUrl={assignment.match.official_website_url}
           />
-          {assignment.match.official_website_url && (
-            <a href={assignment.match.official_website_url} target="_blank" rel="noopener noreferrer"
-              className="inline-flex items-center rounded-md border border-pitch-700 bg-pitch-900 px-3.5 py-2 text-xs font-semibold text-chalk-50 transition hover:border-clock-amber">
-              Official Match ↗
-            </a>
-          )}
+          <OfficialMatchLinksPanel
+            assignmentId={assignment.id}
+            links={assignment.match.official_links ?? []}
+          />
           <AdminAssignmentActions assignmentId={assignment.id} status={assignment.status} />
         </div>
         {!assignment.distribution_present && (
@@ -138,9 +137,13 @@ export default async function AdminAssignmentDetailsPage({ params }: { params: {
           <DetailField label="Status"><span className={assignment.status === "Completed" ? "text-emerald-300" : assignment.status === "Overdue" ? "text-rose-300" : "text-chalk-50"}>{assignment.status}</span></DetailField>
           <DetailField label="Distribution"><span className={assignment.distribution_present ? "text-chalk-50" : "text-clock-amber"}>{distributionPresenceLabel(assignment.distribution_present)}</span></DetailField>
           <DetailField label="Shift Date">{formatDateOnly(assignment.shift_date)}</DetailField>
-          <DetailField label="Official Match URL">
-            {assignment.match.official_website_url ? (
-              <a href={assignment.match.official_website_url} target="_blank" rel="noopener noreferrer" className="text-clock-amber underline underline-offset-2">Open official URL ↗</a>
+          <DetailField label="Official Match Links">
+            {assignment.match.official_links?.length ? (
+              <div className="flex flex-wrap gap-2">
+                {assignment.match.official_links.map((link) => (
+                  <a key={link.id} href={link.url} target="_blank" rel="noopener noreferrer" className="text-clock-amber underline underline-offset-2">{link.label} ↗</a>
+                ))}
+              </div>
             ) : "Not set"}
           </DetailField>
           <DetailField label="SLA"><SlaCountdown sla={assignment.sla} status={assignment.status} /></DetailField>
