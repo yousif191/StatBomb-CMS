@@ -69,6 +69,15 @@ export type MatchRow = {
   updated_at: string;
 };
 
+export type MatchOfficialLinkRow = {
+  id: string;
+  match_id: string;
+  label: string;
+  url: string;
+  created_at: string;
+  updated_at: string;
+};
+
 export type AssignmentRow = {
   id: string;
   match_id: string;
@@ -499,6 +508,19 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<MatchRow>;
+        Relationships: [];
+      };
+      match_official_links: {
+        Row: MatchOfficialLinkRow;
+        Insert: {
+          id?: string;
+          match_id: string;
+          label: string;
+          url: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<MatchOfficialLinkRow>;
         Relationships: [];
       };
       assignments: {
