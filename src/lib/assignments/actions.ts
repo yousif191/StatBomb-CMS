@@ -256,28 +256,6 @@ export async function hideAssignmentFromDashboard(assignmentId: string): Promise
     return { error: appError.message, errorCode: appError.code };
   }
 
-  if (officialWebsiteUrl) {
-    const { data: assignmentForLinks } = await supabase
-      .from("assignments")
-      .select("match_id")
-      .eq("id", assignmentId)
-      .maybeSingle();
-    if (assignmentForLinks) {
-      const { data: existingLink } = await supabase
-        .from("match_official_links")
-        .select("id")
-        .eq("match_id", assignmentForLinks.match_id)
-        .eq("url", officialWebsiteUrl.trim())
-        .maybeSingle();
-      if (!existingLink) {
-        const { error: linkError } = await supabase
-          .from("match_official_links")
-          .insert({ match_id: assignmentForLinks.match_id, label: "Official Match", url: officialWebsiteUrl.trim() });
-        if (linkError) console.error("Could not mirror legacy official match URL into link collection", linkError);
-      }
-    }
-  }
-
   revalidatePath(`/admin/assignments/${assignmentId}`);
   revalidatePath("/admin");
   return OK;
@@ -680,6 +658,28 @@ export async function updateDistributionDetails(
   if (error) {
     const appError = translateSupabaseError(error);
     return { error: appError.message, errorCode: appError.code };
+  }
+
+  if (officialWebsiteUrl) {
+    const { data: assignmentForLinks } = await supabase
+      .from("assignments")
+      .select("match_id")
+      .eq("id", assignmentId)
+      .maybeSingle();
+    if (assignmentForLinks) {
+      const { data: existingLink } = await supabase
+        .from("match_official_links")
+        .select("id")
+        .eq("match_id", assignmentForLinks.match_id)
+        .eq("url", officialWebsiteUrl.trim())
+        .maybeSingle();
+      if (!existingLink) {
+        const { error: linkError } = await supabase
+          .from("match_official_links")
+          .insert({ match_id: assignmentForLinks.match_id, label: "Official Match", url: officialWebsiteUrl.trim() });
+        if (linkError) console.error("Could not mirror legacy official match URL into link collection", linkError);
+      }
+    }
   }
 
   revalidatePath(`/admin/assignments/${assignmentId}`);
