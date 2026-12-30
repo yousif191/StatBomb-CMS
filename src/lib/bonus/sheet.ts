@@ -54,7 +54,7 @@ export type BonusSubmissionFields = {
   comment?: string;
 };
 
-type SpreadsheetSheet = { properties?: { sheetId?: number; title?: string } };
+type SpreadsheetSheet = { properties?: { sheetId?: number; title?: string; gridProperties?: { rowCount?: number } } };
 
 type BonusColumnIndexes = {
   hrCode: number;
@@ -311,6 +311,62 @@ function detectBonusHeaderRow(matrix: unknown[][]): DetectedBonusHeader {
   );
 }
 
+/**
+ * Expands the Bonus tab before writing beyond its current grid.
+ *
+ * Google Sheets values.update/batchUpdate cannot write to a row that has not
+ * been allocated in the sheet grid. The Bonus tab can reach its configured
+ * row limit over time, so check the live grid size and append a small buffer
+ * whenever the next target row falls outside it.
+ */
+async function ensureBonusSheetRowCapacity(
+  spreadsheetId: string,
+  title: string,
+  targetRow: number,
+): Promise<void> {
+  const metadataUrl = new URL(`${GOOGLE_SHEETS_API}/${encodeURIComponent(spreadsheetId)}`);
+  metadataUrl.searchParams.set(
+    "fields",
+    "sheets(properties(sheetId,title,gridProperties(rowCount)))",
+  );
+  const metadata = await googleRequest<{ sheets?: SpreadsheetSheet[] }>(metadataUrl.toString());
+  const sheet = (metadata.sheets ?? []).find(
+    (item) => item.properties?.title === title,
+  );
+  const sheetId = sheet?.properties?.sheetId;
+  const rowCount = sheet?.properties?.gridProperties?.rowCount;
+
+  if (sheetId === undefined || rowCount === undefined) {
+    throw new PreviewInputError("The Bonus sheet grid size could not be determined.");
+  }
+  if (targetRow <= rowCount) return;
+
+  // Add at least 100 rows so successive submissions do not need another
+  // structural update for every single bonus near the previous grid boundary.
+  const rowsToAppend = Math.max(100, targetRow - rowCount);
+  await googleRequest(
+    `${GOOGLE_SHEETS_API}/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        requests: [{
+          appendDimension: {
+            sheetId,
+            dimension: "ROWS",
+            length: rowsToAppend,
+          },
+        }],
+      }),
+    },
+  );
+  console.info("[BONUS_SHEET_GRID_EXPANDED]", {
+    title,
+    previousRowCount: rowCount,
+    targetRow,
+    rowsAppended: rowsToAppend,
+  });
+}
+
 async function loadBonusSheet(): Promise<LoadedBonusSheet> {
   const spreadsheetId = requiredSpreadsheetId();
   const title = await resolveBonusSheetTitle(spreadsheetId);
@@ -450,6 +506,10 @@ function cellWrite(title: string, row: number, column: number, value: string) {
 export async function appendBonusRow(fields: BonusSubmissionFields): Promise<void> {
   const { spreadsheetId, title, matrix, indexes, headerRowIndex } = await loadBonusSheet();
   const targetRow = findFirstEmptyRow(matrix, indexes, headerRowIndex);
+
+  // Allocate the target row first; otherwise Google Sheets returns HTTP 400
+  // when Bonus data grows past the tab's current grid rowCount.
+  await ensureBonusSheetRowCapacity(spreadsheetId, title, targetRow);
 
   const writes = [
     cellWrite(title, targetRow, indexes.hrCode, fields.hr_code),
