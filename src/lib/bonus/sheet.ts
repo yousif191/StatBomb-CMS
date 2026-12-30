@@ -470,14 +470,23 @@ function findFirstEmptyRow(
   indexes: BonusColumnIndexes,
   headerRowIndex: number
 ): number {
-  let lastContentRow = headerRowIndex + 1;
+  // Reuse the earliest genuinely empty data row, even when later rows contain
+  // records. This matters because Bonus sheets can have blank gaps between
+  // populated rows (for example after filtered/hidden or manually cleared rows).
+  //
+  // Only the Bonus identity/input columns are considered. Formula-driven
+  // Amount cells (often displaying 0) and checkbox cells must not make an
+  // otherwise empty row look occupied.
   for (let index = headerRowIndex + 1; index < matrix.length; index += 1) {
     const row = matrix[index] ?? [];
-    if (rowHasBonusContent(row, indexes)) {
-      lastContentRow = index + 1;
+    if (!rowHasBonusContent(row, indexes)) {
+      return index + 1;
     }
   }
-  return lastContentRow + 1;
+
+  // No gap exists inside the returned values matrix. Append after its final
+  // row; appendBonusRow separately ensures the sheet grid has enough capacity.
+  return Math.max(headerRowIndex + 2, matrix.length + 1);
 }
 
 async function batchUpdateBonusCells(
